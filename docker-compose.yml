@@ -1,0 +1,8 @@
+services:
+  object-detector-api:
+    build: .
+    image: object-detector-api:1.0
+    container_name: object-detector-api
+    platform: linux/arm64   # ARM tabanlı macOS (Apple Silicon) için
+    ports:
+      - "7001:7001"

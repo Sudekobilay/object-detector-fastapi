@@ -1,0 +1,12 @@
+# PyTorch'un yalnızca CPU sürümü (GPU kütüphaneleri olmadan; linux/arm64 ve linux/amd64 paketleri mevcut).
+# Sürümler, modelin eğitildiği Colab ortamıyla aynıdır.
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+
+torch==2.14.1
+torchvision==0.29.1
+fastapi==0.165.2
+uvicorn==0.56.0
+python-multipart==0.0.34
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
