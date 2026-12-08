@@ -1,10 +1,5 @@
 # Object Detector API
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-2.14_CPU-EE4C2C?logo=pytorch&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-linux%2Farm64-2496ED?logo=docker&logoColor=white)
-
 PyTorch ile eğitilmiş bir nesne sınıflandırma ve konumlandırma modelini **FastAPI** üzerinden sunan, **Docker** ile tek komutla çalışan çıkarım (inference) servisi. İmaj, **ARM tabanlı macOS (Apple Silicon)** için yapılandırılmıştır.
 
 Servis, yüklenen bir görüntüdeki nesnenin sınıfını (`airplane`, `face`, `motorcycle`), olasılığını ve görüntü üzerindeki konumunu (bounding box) JSON olarak döndürür.
