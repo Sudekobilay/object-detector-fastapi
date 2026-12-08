@@ -63,14 +63,23 @@ def root():
     return RedirectResponse(url="/docs")
 
 
-@app.get("/health")
+@app.get("/health", summary="Servis durumu")
 def health():
+    """Servisin çalıştığını ve modelin yüklü olduğunu doğrular."""
     return {"status": "ok", "model_loaded": detector is not None,
             "classes": detector.classes if detector else []}
 
 
-@app.post("/predict", response_model=Prediction)
-def predict(file: UploadFile = File(description="Sınıflandırılacak görüntü (JPEG, PNG vb.)")):
+@app.post(
+    "/predict",
+    response_model=Prediction,
+    summary="Görüntüdeki nesneyi sınıflandır ve konumlandır",
+    responses={400: {"description": "Boş dosya veya görüntü olarak okunamayan dosya"},
+               413: {"description": "Dosya 10 MB sınırını aşıyor"}},
+)
+def predict(file: UploadFile = File(description="Sınıflandırılacak görüntü (JPEG, PNG vb., en fazla 10 MB)")):
+    """Yüklenen görüntü için tahmin edilen sınıfı, olasılığını, tüm sınıfların olasılıklarını
+    ve nesnenin bounding box koordinatlarını (orijinal görüntü pikselleri) döndürür."""
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if not data:
         raise HTTPException(status_code=400, detail="Boş dosya yüklendi.")

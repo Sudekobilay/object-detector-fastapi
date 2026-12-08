@@ -1,12 +1,19 @@
-# Object Detector API (FastAPI + Docker)
+# Object Detector API
 
-Caltech-101'in **airplane / face / motorcycle** sınıfları üzerinde PyTorch ile eğitilmiş nesne sınıflandırma ve konumlandırma modelini bir **FastAPI** servisi olarak sunar. Servis Docker kapsayıcısında çalışır ve **ARM tabanlı macOS (Apple Silicon)** için yapılandırılmıştır.
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.14_CPU-EE4C2C?logo=pytorch&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-linux%2Farm64-2496ED?logo=docker&logoColor=white)
 
-Yüklenen bir görüntü için servis; tahmin edilen sınıfı, olasılığını, tüm sınıfların olasılıklarını ve nesnenin **bounding box** koordinatlarını JSON olarak döndürür.
+PyTorch ile eğitilmiş bir nesne sınıflandırma ve konumlandırma modelini **FastAPI** üzerinden sunan, **Docker** ile tek komutla çalışan çıkarım (inference) servisi. İmaj, **ARM tabanlı macOS (Apple Silicon)** için yapılandırılmıştır.
 
-## Hızlı başlangıç
+Servis, yüklenen bir görüntüdeki nesnenin sınıfını (`airplane`, `face`, `motorcycle`), olasılığını ve görüntü üzerindeki konumunu (bounding box) JSON olarak döndürür.
 
-Gereksinim: [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+---
+
+## Hızlı Başlangıç
+
+**Gereksinim:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
 ```bash
 git clone https://github.com/Sudekobilay/object-detector-fastapi.git
@@ -14,109 +21,154 @@ cd object-detector-fastapi
 docker-compose up
 ```
 
-Terminalde `Uvicorn running on http://0.0.0.0:7001` satırı görüldüğünde servis hazırdır:
+Kayıtlarda `Uvicorn running on http://0.0.0.0:7001` satırı göründüğünde servis hazırdır.
 
-- **Etkileşimli API arayüzü (Swagger):** http://localhost:7001/docs  → `POST /predict` → *Try it out* → görüntü seç → *Execute*
-- **Durum kontrolü:** http://localhost:7001/health
+| Adres | İçerik |
+|---|---|
+| http://localhost:7001 | Etkileşimli API belgesi (Swagger) |
+| http://localhost:7001/health | Servis durumu |
 
-İlk çalıştırmada imaj oluşturulur (bağımlılıklar ve ResNet50 ImageNet ağırlıkları indirilir); sonraki çalıştırmalar anında başlar.
+İlk çalıştırmada imaj oluşturulur; bağımlılıklar ve ResNet50 ImageNet ağırlıkları indirilir. Sonraki çalıştırmalar doğrudan başlar.
 
-## Kullanım
+---
 
-Repodaki örnek görüntülerle komut satırından:
+## API
+
+### `POST /predict`
+
+Görüntüdeki nesneyi sınıflandırır ve konumlandırır.
+
+- **İstek:** `multipart/form-data`, `file` alanında görüntü (JPEG, PNG vb., en fazla 10 MB)
+- **Yanıt:** `application/json`
 
 ```bash
 curl -F "file=@examples/face.jpg" http://localhost:7001/predict
 ```
-
-Örnek cevap:
 
 ```json
 {
   "filename": "face.jpg",
   "label": "face",
   "probability": 1.0,
-  "probabilities": {"airplane": 0.0, "face": 1.0, "motorcycle": 0.0},
-  "bbox": {"x_min": 233, "y_min": 58, "x_max": 438, "y_max": 342},
-  "image_size": {"width": 642, "height": 424},
+  "probabilities": { "airplane": 0.0, "face": 1.0, "motorcycle": 0.0 },
+  "bbox": { "x_min": 233, "y_min": 58, "x_max": 438, "y_max": 342 },
+  "image_size": { "width": 642, "height": 424 },
   "inference_ms": 31691.8
 }
 ```
 
-> Bu cevap, ARM imajının bir Windows (x86) bilgisayarda Docker Desktop emülasyonuyla çalıştırılmasıyla alınmıştır; `inference_ms` değerinin yüksek olması bu emülasyondan kaynaklanır. Apple Silicon Mac'lerde imaj yerel (native) çalıştığı için bu ek yük oluşmaz.
-
-| Alan | Açıklama |
-|---|---|
-| `label` | Tahmin edilen sınıf: `airplane`, `face` veya `motorcycle` |
-| `probability` | Tahmin edilen sınıfın olasılığı (0–1) |
-| `probabilities` | Üç sınıfın olasılıkları |
-| `bbox` | Nesnenin kutusu, orijinal görüntünün piksel koordinatlarında |
-| `image_size` | Orijinal görüntünün boyutu |
-| `inference_ms` | Ön işleme + model süresi (milisaniye) |
-
-### Uç noktalar
-
-| Metot | Yol | Açıklama |
+| Alan | Tür | Açıklama |
 |---|---|---|
-| `POST` | `/predict` | `multipart/form-data` ile `file` alanında görüntü (JPEG, PNG vb., en fazla 10 MB) |
-| `GET` | `/health` | Servis ve model durumu |
-| `GET` | `/docs` | Swagger arayüzü (`/` buraya yönlendirir) |
+| `label` | `string` | Tahmin edilen sınıf |
+| `probability` | `float` | Tahmin edilen sınıfın olasılığı (0–1) |
+| `probabilities` | `object` | Tüm sınıfların olasılıkları |
+| `bbox` | `object` | Nesnenin kutusu; orijinal görüntünün piksel koordinatlarında |
+| `image_size` | `object` | Orijinal görüntünün boyutu |
+| `inference_ms` | `float` | Ön işleme ve model süresi (milisaniye) |
 
-Hatalı girdiler anlamlı HTTP kodlarıyla cevaplanır: geçersiz/boş dosya `400`, 10 MB üzeri `413`, dosya eksik `422`.
+> Örnek yanıt, ARM imajının bir x86 bilgisayarda emülasyonla çalıştırılmasıyla alınmıştır; `inference_ms` değerinin yüksekliği emülasyondan kaynaklanır.
+
+**Hata yanıtları**
+
+| Kod | Durum |
+|---|---|
+| `400` | Boş dosya veya görüntü olarak okunamayan dosya |
+| `413` | Dosya 10 MB sınırını aşıyor |
+| `422` | İstekte `file` alanı yok |
+
+### `GET /health`
+
+Servisin ve modelin durumunu döndürür.
+
+```json
+{ "status": "ok", "model_loaded": true, "classes": ["airplane", "face", "motorcycle"] }
+```
+
+---
+
+## Mimari
+
+```mermaid
+flowchart LR
+    A["İstemci"] -->|"POST /predict<br/>görüntü"| B["FastAPI"]
+    B --> C["Ön işleme<br/>RGB · 224×224 · ImageNet normalizasyonu"]
+    C --> D["ResNet50 omurgası<br/>ImageNet ağırlıkları"]
+    D -->|"2048×7×7 özellik haritası"| E["Kutu başlığı"]
+    D -->|"global average pooling · 2048"| F["Sınıflandırma başlığı"]
+    E --> G["JSON yanıt"]
+    F --> G
+```
+
+- Model, servis başlarken **bir kez** belleğe yüklenir; her istek yalnızca ileri geçiş (forward pass) yapar.
+- Ön işleme, modelin eğitimindeki adımlarla birebir aynıdır (OpenCV ile okuma, BGR → RGB, 224×224, ImageNet normalizasyonu).
+- Kutu başlığı, konum bilgisini koruyan pooling öncesi 7×7 özellik haritasını kullanır; sınıflandırma başlığı ortalaması alınmış özellik vektörünü kullanır.
+
+---
 
 ## Model
 
-Model, Google Colab üzerinde eğitilmiştir (referans: [PyImageSearch – Training an Object Detector from Scratch in PyTorch](https://pyimagesearch.com/2021/11/01/training-an-object-detector-from-scratch-in-pytorch/)):
+Model, Caltech-101'in `airplanes`, `Faces` ve `Motorbikes` sınıflarıyla Google Colab üzerinde eğitilmiştir ([referans çalışma](https://pyimagesearch.com/2021/11/01/training-an-object-detector-from-scratch-in-pytorch/)).
 
-- **Omurga:** ImageNet ile önceden eğitilmiş ResNet50 (donuk)
-- **Sınıflandırma başlığı:** global average pooling sonrası 2048 boyutlu vektör → 3 sınıf
-- **Kutu başlığı:** pooling öncesindeki 2048×7×7 özellik haritası → normalize kutu koordinatları. Bu tasarım, global average pooling'in konum bilgisini kaybettirmesinden kaynaklanan kutu hatasını gidermek için seçilmiştir.
-- **Test sonuçları:** sınıflandırma doğruluğu %100, ortalama IoU 0.89, görüntülerin %100'ünde IoU ≥ 0.5
+| Metrik (test kümesi, 305 görüntü) | Değer |
+|---|---|
+| Sınıflandırma doğruluğu | %100 |
+| Ortalama IoU | 0.89 |
+| IoU ≥ 0.5 olan görüntü oranı | %100 |
 
-### Neden yalnızca başlık ağırlıkları?
+**Model ağırlıkları.** Omurga eğitim boyunca tamamen donuk tutulmuş, BatchNorm katmanları da `eval` modunda kalmıştır. Bu nedenle omurga ağırlıkları torchvision'ın standart `ResNet50_Weights.IMAGENET1K_V2` ağırlıklarıyla **birebir aynıdır** ve repoda yalnızca eğitilen başlıklar bulunur (`models/detector_heads.pth`, 14 MB). Tam model dosyası (108 MB) GitHub'ın dosya boyutu sınırını aştığı için bu yol seçilmiştir. Omurga ağırlıkları imaj oluşturulurken indirilip imaja gömülür; servis çalışırken internet bağlantısı gerekmez.
 
-Eğitim sırasında omurga tamamen donuk tutulmuş ve BatchNorm katmanları `eval` modunda kalmıştır; bu nedenle omurga ağırlıkları torchvision'ın standart `ResNet50_Weights.IMAGENET1K_V2` ağırlıklarıyla **birebir aynıdır**. Repoda yalnızca eğitilen başlıklar bulunur (`models/detector_heads.pth`, 14 MB; tam model 108 MB olduğundan GitHub sınırını aşar). Omurga ağırlıkları imaj oluşturulurken indirilip imaja gömülür, böylece servis çalışırken internet bağlantısı gerekmez.
+Bu ayrıştırma eğitim ortamında doğrulanmıştır: omurganın 318 tensörünün tamamı ImageNet ağırlıklarıyla aynıdır ve yeniden kurulan model tam modelle birebir aynı çıktıyı üretir.
 
-Bu ayrıştırma eğitim ortamında doğrulanmıştır: omurganın 318 tensörünün tamamı ImageNet ağırlıklarıyla aynıdır ve "ImageNet omurgası + başlıklar" ile kurulan model, tam modelle birebir aynı çıktıyı üretir.
+---
 
-## ARM (Apple Silicon) uyumluluğu
+## Apple Silicon (ARM64) Desteği
 
 - `docker-compose.yml` içinde `platform: linux/arm64` tanımlıdır; Apple Silicon Mac'lerde imaj yerel (native) olarak oluşturulur ve çalışır.
 - Taban imaj (`python:3.12-slim`) ve tüm bağımlılıklar `linux/arm64` paketlerine sahiptir.
-- PyTorch'un **yalnızca CPU** sürümü kullanılır (GPU kütüphaneleri olmadan), bu da imajı küçük tutar.
-- Intel/AMD işlemcili bilgisayarlarda Docker Desktop aynı imajı emülasyonla çalıştırır; çalışır ancak belirgin şekilde yavaştır. Servis bu şekilde Windows (x86) üzerinde test edilmiştir.
-- Emülasyon altında kayıtlarda `Can't open MIDR_EL1 sysfs entry` uyarısı görülebilir. PyTorch'un işlemci modelini okuyamamasından kaynaklanan zararsız bir uyarıdır; Apple Silicon'da görülmez.
+- PyTorch'un **yalnızca CPU** sürümü kullanılır; GPU kütüphaneleri olmadığı için imaj küçük kalır.
+- Intel/AMD işlemcili bilgisayarlarda Docker Desktop aynı imajı emülasyonla çalıştırır; servis çalışır ancak belirgin şekilde yavaştır.
+- Kapsayıcı kayıtlarında `Can't open MIDR_EL1 sysfs entry` uyarısı görülebilir. PyTorch'un ARM sürümünün, sanal/emüle edilmiş ortamlarda işlemci modelini okuyamamasından kaynaklanan zararsız bir uyarıdır; servisin çalışmasını etkilemez.
+
+---
 
 ## Doğrulama
 
-`examples/` klasöründeki üç görüntü için servisin cevapları, modelin eğitim ortamında (Colab) aynı görüntüler için ürettiği tahminlerle karşılaştırılmıştır:
+Servis, ARM imajı x86 bir bilgisayarda emülasyonla çalıştırılarak, repo sıfırdan klonlanıp `docker-compose up` ile test edilmiştir. `examples/` klasöründeki görüntüler için servisin yanıtları, modelin eğitim ortamındaki tahminleriyle karşılaştırılmıştır:
 
-| Görüntü | Eğitim ortamı | Servis (Docker, `linux/arm64`) |
+| Görüntü | Eğitim ortamı | Servis (`linux/arm64`) |
 |---|---|---|
-| `airplane.jpg` | airplane, 0.9998, kutu (50, 28, 349, 112) | aynı |
-| `face.jpg` | face, 1.0, kutu (232, 58, 438, 343) | face, 1.0, kutu (233, 58, 438, 342) |
-| `motorcycle.jpg` | motorcycle, 1.0, kutu (31, 15, 233, 139) | aynı |
+| `airplane.jpg` | airplane · 0.9998 · (50, 28, 349, 112) | aynı |
+| `face.jpg` | face · 1.0 · (232, 58, 438, 343) | face · 1.0 · (233, 58, 438, 342) |
+| `motorcycle.jpg` | motorcycle · 1.0 · (31, 15, 233, 139) | aynı |
 
-Sınıf ve olasılıklar aynıdır. `face.jpg` kutusundaki 1 piksellik fark, farklı işlemci mimarileri ve OpenCV sürümleri arasındaki çok küçük kayan nokta farklarının piksele yuvarlamayı etkilemesinden kaynaklanır.
+Sınıf ve olasılıklar aynıdır. `face.jpg` kutusundaki 1 piksellik fark, farklı işlemci mimarileri ve kütüphane sürümleri arasındaki çok küçük kayan nokta farklarının piksele yuvarlamayı etkilemesinden kaynaklanır.
 
-## Proje yapısı
+---
+
+## Proje Yapısı
 
 ```
+object-detector-fastapi/
 ├── app/
-│   ├── main.py            # FastAPI uygulaması ve uç noktalar
-│   └── model.py           # Model tanımı, ön işleme ve çıkarım
+│   ├── main.py              # FastAPI uygulaması ve uç noktalar
+│   └── model.py             # Model tanımı, ön işleme ve çıkarım
 ├── models/
-│   └── detector_heads.pth # Eğitilen başlıkların ağırlıkları
-├── examples/              # Her sınıftan bir örnek görüntü
+│   └── detector_heads.pth   # Eğitilen başlıkların ağırlıkları
+├── examples/                # Her sınıftan bir test görüntüsü
 ├── Dockerfile
 ├── docker-compose.yml
 └── requirements.txt
 ```
 
-## Notlar
+---
 
-- Ön işleme eğitimdekiyle birebir aynıdır: OpenCV ile okuma, BGR → RGB, 224×224, ImageNet normalizasyonu.
-- Model, her görüntüde **tek bir nesne** olduğunu varsayar ve her girdiyi üç sınıftan birine atar; bu sınıflar dışındaki görüntüler için de bir tahmin üretir.
-- Kapsayıcı, root olmayan bir kullanıcıyla çalışır.
-- `examples/` klasöründeki görüntüler Caltech-101 veri setinin test bölümünden alınmıştır (eğitimde kullanılmamıştır).
-- API yapısı için referans: [ashmibanerjee/img-classifier-fastapi](https://github.com/ashmibanerjee/img-classifier-fastapi)
+## Kısıtlar
+
+- Model, her görüntüde **tek bir nesne** bulunduğunu varsayar.
+- Her girdi üç sınıftan birine atanır; bu sınıflar dışındaki görüntüler için de bir tahmin üretilir.
+
+## Kaynaklar
+
+- Model eğitimi: [PyImageSearch – Training an Object Detector from Scratch in PyTorch](https://pyimagesearch.com/2021/11/01/training-an-object-detector-from-scratch-in-pytorch/)
+- Servis yapısı: [ashmibanerjee/img-classifier-fastapi](https://github.com/ashmibanerjee/img-classifier-fastapi)
+- Örnek görüntüler: Caltech-101 veri setinin test bölümünden alınmıştır (eğitimde kullanılmamıştır).
